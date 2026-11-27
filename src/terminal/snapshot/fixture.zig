@@ -427,7 +427,7 @@ fn formatSnapshot(
         // numerically so formatter output is still useful for encoder bugs.
         if (std.enums.tagName(
             record.Tag,
-            @enumFromInt(@intCast(tag_raw)),
+            @enumFromInt(@as(u16, @intCast(tag_raw))),
         )) |name| {
             try writer.print(
                 "\n# offset 0x{x:0>8}: {s} record, payload {} bytes\n",

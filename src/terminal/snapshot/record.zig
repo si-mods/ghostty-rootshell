@@ -156,7 +156,7 @@ pub const Header = struct {
     /// unknown tags and returns the first header this build understands.
     pub fn decode(reader: *std.Io.Reader) DecodeError!Header {
         return .{
-            .tag = @enumFromInt(@intCast(try io.readInt(reader, u16))),
+            .tag = @enumFromInt(try io.readInt(reader, u16)),
             .payload_len = try io.readInt(reader, u32),
             .crc32c = try io.readInt(reader, u32),
         };
@@ -549,10 +549,10 @@ pub fn testWriteRaw(
     payload: []const u8,
 ) !void {
     const len: u32 = @intCast(payload.len);
-    var checksum: Checksum = .init(@enumFromInt(@intCast(tag)), len);
+    var checksum: Checksum = .init(@enumFromInt(@as(u16, @intCast(tag))), len);
     try checksum.writer().writeAll(payload);
     try (Header{
-        .tag = @enumFromInt(@intCast(tag)),
+        .tag = @enumFromInt(@as(u16, @intCast(tag))),
         .payload_len = len,
         .crc32c = checksum.final(),
     }).encode(writer);
