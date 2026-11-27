@@ -730,7 +730,7 @@ pub fn terminalOptions(
         .artifact = artifact,
         .simd = self.simd,
         .oniguruma = true,
-        .c_abi = false,
+        .c_abi = true,
         // The application requires every feature; only lib artifacts
         // may trim them.
         .features = switch (artifact) {
