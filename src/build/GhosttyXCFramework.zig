@@ -124,6 +124,7 @@ pub fn init(
     // module system.
     const wf = b.addWriteFiles();
     _ = wf.addCopyFile(b.path("include/ghostty.h"), "ghostty.h");
+    _ = wf.addCopyDirectory(b.path("include/ghostty"), "ghostty", .{});
     _ = wf.addCopyFile(b.path("include/module.modulemap"), "module.modulemap");
     const headers = wf.getDirectory();
 

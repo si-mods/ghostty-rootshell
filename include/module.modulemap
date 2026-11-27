@@ -10,3 +10,8 @@ module GhosttyKit {
     header "ghostty.h"
     export *
 }
+
+module GhosttyVt {
+    header "ghostty/vt.h"
+    export *
+}

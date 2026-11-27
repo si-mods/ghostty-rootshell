@@ -48,6 +48,37 @@ comptime {
     // Force-reference our memset override so its export is emitted.
     // See quirks_memset.zig for details on why this exists.
     _ = @import("quirks_memset.zig");
+
+    // Export libghostty-vt C API (allocator, terminal, formatter, snapshot)
+    // so iOS consumers do not need a duplicate GhosttyVt.xcframework.
+    const vt_c = @import("terminal/c/main.zig");
+    @export(&vt_c.alloc_free, .{ .name = "ghostty_free" });
+    @export(&vt_c.formatter_terminal_new, .{ .name = "ghostty_formatter_terminal_new" });
+    @export(&vt_c.formatter_format, .{ .name = "ghostty_formatter_format" });
+    @export(&vt_c.formatter_format_buf, .{ .name = "ghostty_formatter_format_buf" });
+    @export(&vt_c.formatter_format_alloc, .{ .name = "ghostty_formatter_format_alloc" });
+    @export(&vt_c.formatter_free, .{ .name = "ghostty_formatter_free" });
+    @export(&vt_c.terminal_new, .{ .name = "ghostty_terminal_new" });
+    @export(&vt_c.terminal_free, .{ .name = "ghostty_terminal_free" });
+    @export(&vt_c.terminal_reset, .{ .name = "ghostty_terminal_reset" });
+    @export(&vt_c.terminal_resize, .{ .name = "ghostty_terminal_resize" });
+    @export(&vt_c.terminal_set, .{ .name = "ghostty_terminal_set" });
+    @export(&vt_c.terminal_vt_write, .{ .name = "ghostty_terminal_vt_write" });
+    @export(&vt_c.terminal_vt_write_until_ground, .{ .name = "ghostty_terminal_vt_write_until_ground" });
+    @export(&vt_c.terminal_get, .{ .name = "ghostty_terminal_get" });
+    @export(&vt_c.terminal_get_multi, .{ .name = "ghostty_terminal_get_multi" });
+    @export(&vt_c.snapshot_encode, .{ .name = "ghostty_snapshot_encode" });
+    @export(&vt_c.snapshot_encode_buf, .{ .name = "ghostty_snapshot_encode_buf" });
+    @export(&vt_c.snapshot_encode_alloc, .{ .name = "ghostty_snapshot_encode_alloc" });
+    @export(&vt_c.snapshot_decoder_new, .{ .name = "ghostty_snapshot_decoder_new" });
+    @export(&vt_c.snapshot_decoder_new_buf, .{ .name = "ghostty_snapshot_decoder_new_buf" });
+    @export(&vt_c.snapshot_decoder_free, .{ .name = "ghostty_snapshot_decoder_free" });
+    @export(&vt_c.snapshot_decoder_set, .{ .name = "ghostty_snapshot_decoder_set" });
+    @export(&vt_c.snapshot_decoder_get, .{ .name = "ghostty_snapshot_decoder_get" });
+    @export(&vt_c.snapshot_decoder_get_multi, .{ .name = "ghostty_snapshot_decoder_get_multi" });
+    @export(&vt_c.snapshot_decoder_ready, .{ .name = "ghostty_snapshot_decoder_ready" });
+    @export(&vt_c.snapshot_decoder_next, .{ .name = "ghostty_snapshot_decoder_next" });
+    @export(&vt_c.snapshot_decoder_decode, .{ .name = "ghostty_snapshot_decoder_decode" });
 }
 
 /// ghostty_info_s
