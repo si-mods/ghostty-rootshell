@@ -459,6 +459,18 @@ typedef struct {
   uintptr_t text_len;
 } ghostty_text_s;
 
+typedef struct {
+  uint32_t image_id;
+  uint32_t width;
+  uint32_t height;
+  const uint8_t* data;
+  uintptr_t data_len;
+  double x;
+  double y;
+  double width_pt;
+  double height_pt;
+} ghostty_image_s;
+
 typedef enum {
   GHOSTTY_POINT_ACTIVE,
   GHOSTTY_POINT_VIEWPORT,
@@ -1580,6 +1592,11 @@ GHOSTTY_API bool ghostty_surface_try_read_text(ghostty_surface_t,
                                                bool*);
 GHOSTTY_API bool ghostty_surface_set_selection(ghostty_surface_t, ghostty_selection_s);
 GHOSTTY_API void ghostty_surface_free_text(ghostty_surface_t, ghostty_text_s*);
+GHOSTTY_API bool ghostty_surface_read_image_at(ghostty_surface_t,
+                                               double x,
+                                               double y,
+                                               ghostty_image_s*);
+GHOSTTY_API void ghostty_surface_free_image(ghostty_surface_t, ghostty_image_s*);
 GHOSTTY_API uintptr_t ghostty_surface_total_rows(ghostty_surface_t);
 GHOSTTY_API bool ghostty_surface_display_scrollbar(ghostty_surface_t,
                                                    ghostty_action_scrollbar_s*);

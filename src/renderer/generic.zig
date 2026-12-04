@@ -1444,6 +1444,77 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
             return elapsed < scroll_mode_ms * std.time.ns_per_ms;
         }
 
+        pub const KittyPlacementHit = struct {
+            image_id: u32,
+            source_x: u32,
+            source_y: u32,
+            source_width: u32,
+            source_height: u32,
+            rect_x: f64,
+            rect_y: f64,
+            rect_w: f64,
+            rect_h: f64,
+        };
+
+        /// Hit-tests rendered Kitty image placements at a framebuffer pixel
+        /// coordinate, returning the topmost placement (highest Z-order) that
+        /// contains the point along with its rendered rect in framebuffer pixels.
+        /// Caller must hold `renderer_state.mutex` (or call off the update path);
+        /// this acquires `draw_mutex` following the renderer lock order.
+        pub fn kittyPlacementAt(
+            self: *Self,
+            pos_px_x: f64,
+            pos_px_y: f64,
+        ) ?KittyPlacementHit {
+            self.draw_mutex.lockUncancelable(global.io());
+            defer self.draw_mutex.unlock(global.io());
+
+            const placements = self.images.kitty_placements.items;
+            if (placements.len == 0) return null;
+
+            const pad_left: f64 = @floatFromInt(self.size.padding.left);
+            const pad_top: f64 = @floatFromInt(self.size.padding.top);
+            const cell_w: f64 = @floatFromInt(self.grid_metrics.cell_width);
+            const cell_h: f64 = @floatFromInt(self.grid_metrics.cell_height);
+            const row_shift: f64 = @floatFromInt(self.images.grid_row_shift);
+            const smooth_y: f64 = @floatCast(self.uniforms.smooth_scroll_offset);
+
+            var i = placements.len;
+            while (i > 0) {
+                i -= 1;
+                const p = placements[i];
+                const image_id = switch (p.image_id) {
+                    .kitty => |id| id,
+                    else => continue,
+                };
+                const rect_x = pad_left +
+                    @as(f64, @floatFromInt(p.x)) * cell_w +
+                    @as(f64, @floatFromInt(p.cell_offset_x));
+                const rect_y = pad_top +
+                    (@as(f64, @floatFromInt(p.y)) + row_shift) * cell_h +
+                    @as(f64, @floatFromInt(p.cell_offset_y)) - smooth_y;
+                const rect_w: f64 = @floatFromInt(p.width);
+                const rect_h: f64 = @floatFromInt(p.height);
+
+                if (pos_px_x >= rect_x and pos_px_x < rect_x + rect_w and
+                    pos_px_y >= rect_y and pos_px_y < rect_y + rect_h)
+                {
+                    return .{
+                        .image_id = image_id,
+                        .source_x = p.source_x,
+                        .source_y = p.source_y,
+                        .source_width = p.source_width,
+                        .source_height = p.source_height,
+                        .rect_x = rect_x,
+                        .rect_y = rect_y,
+                        .rect_w = rect_w,
+                        .rect_h = rect_h,
+                    };
+                }
+            }
+            return null;
+        }
+
         /// No render-thread damage for this long pauses the display link.
         /// Kept below the 600ms cursor-blink interval so an idle prompt with
         /// a blinking cursor fully parks the link — each blink toggle becomes

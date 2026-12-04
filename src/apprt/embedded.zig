@@ -1743,6 +1743,27 @@ pub const CAPI = struct {
         }
     };
 
+    // ghostty_image_s
+    const Image = extern struct {
+        image_id: u32,
+        width: u32,
+        height: u32,
+        data: ?[*]const u8,
+        data_len: usize,
+        x: f64,
+        y: f64,
+        width_pt: f64,
+        height_pt: f64,
+
+        pub fn deinit(self: *Image) void {
+            if (self.data) |ptr| {
+                global.alloc().free(ptr[0..self.data_len]);
+                self.data = null;
+                self.data_len = 0;
+            }
+        }
+    };
+
     // ghostty_point_s
     const Point = extern struct {
         tag: Tag,
@@ -2228,6 +2249,121 @@ pub const CAPI = struct {
     }
 
     export fn ghostty_surface_free_text(_: *Surface, ptr: *Text) void {
+        ptr.deinit();
+    }
+
+    /// Hit-test rendered Kitty graphics at a logical view coordinate (points)
+    /// and copy the topmost hit image as RGBA8888 pixels. Free the returned
+    /// buffer with ghostty_surface_free_image.
+    export fn ghostty_surface_read_image_at(
+        surface: *Surface,
+        x: f64,
+        y: f64,
+        result: *Image,
+    ) bool {
+        result.* = std.mem.zeroes(Image);
+        const pos = surface.cursorPosToPixels(.{
+            .x = @floatCast(x),
+            .y = @floatCast(y),
+        }) catch return false;
+        const scale = surface.getContentScale() catch apprt.ContentScale{ .x = 1, .y = 1 };
+        const scale_x: f64 = if (scale.x > 0) @floatCast(scale.x) else 1;
+        const scale_y: f64 = if (scale.y > 0) @floatCast(scale.y) else 1;
+
+        surface.core_surface.renderer_state.mutex.lockUncancelable(global.io());
+        defer surface.core_surface.renderer_state.mutex.unlock(global.io());
+
+        const hit = surface.core_surface.renderer.kittyPlacementAt(
+            @floatCast(pos.x),
+            @floatCast(pos.y),
+        ) orelse return false;
+
+        const img = surface.core_surface.renderer_state.terminal.screens.active.kitty_images.imageById(
+            hit.image_id,
+        ) orelse return false;
+        const raw = img.renderData().bytes() orelse return false;
+
+        if (img.width == 0 or img.height == 0) return false;
+        const sx: u32 = @min(hit.source_x, img.width);
+        const sy: u32 = @min(hit.source_y, img.height);
+        const max_w: u32 = img.width - sx;
+        const max_h: u32 = img.height - sy;
+        const sw: u32 = if (hit.source_width > 0) @min(hit.source_width, max_w) else max_w;
+        const sh: u32 = if (hit.source_height > 0) @min(hit.source_height, max_h) else max_h;
+        if (sw == 0 or sh == 0) return false;
+        if (sw > 16384 or sh > 16384) return false;
+        const pixels: u64 = @as(u64, sw) * @as(u64, sh);
+        if (pixels > 50_000_000) return false;
+
+        const bpp: usize = switch (img.format) {
+            .gray => 1,
+            .gray_alpha => 2,
+            .rgb => 3,
+            .rgba => 4,
+            .png => return false,
+        };
+        const img_stride: usize = @as(usize, img.width) * bpp;
+        const needed: usize = @as(usize, img.height) * img_stride;
+        if (raw.len < needed) return false;
+
+        const out_len: usize = @intCast(pixels * 4);
+        const rgba = global.alloc().alloc(u8, out_len) catch return false;
+
+        var dst: usize = 0;
+        var row: u32 = 0;
+        while (row < sh) : (row += 1) {
+            const row_base = @as(usize, sy + row) * img_stride + @as(usize, sx) * bpp;
+            if (img.format == .rgba) {
+                const row_bytes = @as(usize, sw) * 4;
+                @memcpy(rgba[dst .. dst + row_bytes], raw[row_base .. row_base + row_bytes]);
+                dst += row_bytes;
+                continue;
+            }
+            var col: u32 = 0;
+            while (col < sw) : (col += 1) {
+                const src = row_base + @as(usize, col) * bpp;
+                switch (img.format) {
+                    .gray => {
+                        const g = raw[src];
+                        rgba[dst] = g;
+                        rgba[dst + 1] = g;
+                        rgba[dst + 2] = g;
+                        rgba[dst + 3] = 255;
+                    },
+                    .gray_alpha => {
+                        const g = raw[src];
+                        rgba[dst] = g;
+                        rgba[dst + 1] = g;
+                        rgba[dst + 2] = g;
+                        rgba[dst + 3] = raw[src + 1];
+                    },
+                    .rgb => {
+                        rgba[dst] = raw[src];
+                        rgba[dst + 1] = raw[src + 1];
+                        rgba[dst + 2] = raw[src + 2];
+                        rgba[dst + 3] = 255;
+                    },
+                    .rgba, .png => unreachable,
+                }
+                dst += 4;
+            }
+        }
+
+        result.* = .{
+            .image_id = hit.image_id,
+            .width = sw,
+            .height = sh,
+            .data = rgba.ptr,
+            .data_len = rgba.len,
+            .x = hit.rect_x / scale_x,
+            .y = hit.rect_y / scale_y,
+            .width_pt = hit.rect_w / scale_x,
+            .height_pt = hit.rect_h / scale_y,
+        };
+        return true;
+    }
+
+    export fn ghostty_surface_free_image(_: *Surface, ptr: *Image) void {
         ptr.deinit();
     }
 
