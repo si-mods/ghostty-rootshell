@@ -1499,16 +1499,42 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                 if (pos_px_x >= rect_x and pos_px_x < rect_x + rect_w and
                     pos_px_y >= rect_y and pos_px_y < rect_y + rect_h)
                 {
+                    // Virtual (Unicode placeholder) and row-sliced placements
+                    // split one image into 1-row placements with the same
+                    // image_id. Union their rects for the full image bounds.
+                    var min_x = rect_x;
+                    var min_y = rect_y;
+                    var max_x = rect_x + rect_w;
+                    var max_y = rect_y + rect_h;
+                    for (placements) |other| {
+                        const oid = switch (other.image_id) {
+                            .kitty => |id| id,
+                            else => continue,
+                        };
+                        if (oid != image_id) continue;
+                        const ox = pad_left +
+                            @as(f64, @floatFromInt(other.x)) * cell_w +
+                            @as(f64, @floatFromInt(other.cell_offset_x));
+                        const oy = pad_top +
+                            (@as(f64, @floatFromInt(other.y)) + row_shift) * cell_h +
+                            @as(f64, @floatFromInt(other.cell_offset_y)) - smooth_y;
+                        const ow: f64 = @floatFromInt(other.width);
+                        const oh: f64 = @floatFromInt(other.height);
+                        if (ox < min_x) min_x = ox;
+                        if (oy < min_y) min_y = oy;
+                        if (ox + ow > max_x) max_x = ox + ow;
+                        if (oy + oh > max_y) max_y = oy + oh;
+                    }
                     return .{
                         .image_id = image_id,
-                        .source_x = p.source_x,
-                        .source_y = p.source_y,
-                        .source_width = p.source_width,
-                        .source_height = p.source_height,
-                        .rect_x = rect_x,
-                        .rect_y = rect_y,
-                        .rect_w = rect_w,
-                        .rect_h = rect_h,
+                        .source_x = 0,
+                        .source_y = 0,
+                        .source_width = 0,
+                        .source_height = 0,
+                        .rect_x = min_x,
+                        .rect_y = min_y,
+                        .rect_w = max_x - min_x,
+                        .rect_h = max_y - min_y,
                     };
                 }
             }
