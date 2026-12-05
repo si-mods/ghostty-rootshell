@@ -290,9 +290,10 @@ pub fn constraintWidth(
 }
 
 /// Whether min contrast should be disabled for a given glyph. True
-/// for graphics elements such as blocks and Powerline glyphs.
+/// for graphics elements (box drawing, blocks, Powerline) and geometric
+/// shapes (e.g. U+25A0 color swatches).
 pub fn noMinContrast(cp: u21) bool {
-    return isGraphicsElement(cp);
+    return isGraphicsElement(cp) or isGeometricShape(cp);
 }
 
 // Some general spaces, others intentionally kept
@@ -324,6 +325,16 @@ fn isBoxDrawing(char: u21) bool {
 fn isBlockElement(char: u21) bool {
     return switch (char) {
         0x2580...0x259F => true,
+        else => false,
+    };
+}
+
+// Returns true if the codepoint is in the Geometric Shapes block
+// (e.g. U+25A0 black square, U+25CF black circle), commonly used as
+// color swatches in terminal output.
+fn isGeometricShape(char: u21) bool {
+    return switch (char) {
+        0x25A0...0x25FF => true,
         else => false,
     };
 }
@@ -703,4 +714,21 @@ test "Cell constraint widths" {
             state.cols,
         ));
     }
+}
+
+test noMinContrast {
+    const testing = std.testing;
+    // Box drawing & block elements
+    try testing.expect(noMinContrast(0x2500));
+    try testing.expect(noMinContrast(0x2588));
+    // Geometric shapes (color swatches like ■, ▲, ◆, ●)
+    try testing.expect(noMinContrast(0x25A0));
+    try testing.expect(noMinContrast(0x25B2));
+    try testing.expect(noMinContrast(0x25C6));
+    try testing.expect(noMinContrast(0x25CF));
+    try testing.expect(noMinContrast(0x25FF));
+    // Regular text and adjacent blocks still receive contrast correction
+    try testing.expect(!noMinContrast('A'));
+    try testing.expect(!noMinContrast('#'));
+    try testing.expect(!noMinContrast(0x2600));
 }
