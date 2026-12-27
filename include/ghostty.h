@@ -1645,6 +1645,7 @@ GHOSTTY_API void ghostty_surface_set_texture_callback(ghostty_surface_t,
                                                          ghostty_texture_callback,
                                                          void* userdata);
 GHOSTTY_API int ghostty_surface_get_slave_fd(ghostty_surface_t);
+GHOSTTY_API int ghostty_surface_response_read_fd(ghostty_surface_t);
 #endif
 
 GHOSTTY_API ghostty_inspector_t ghostty_surface_inspector(ghostty_surface_t);
